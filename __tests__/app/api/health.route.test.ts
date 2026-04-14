@@ -32,6 +32,8 @@ describe('GET /api/health', () => {
     const response = await GET()
     const body = await response.json()
 
+    expect(queryRawMock).toHaveBeenCalled()
+    expect(pingMock).toHaveBeenCalled()
     expect(body).toEqual({
       success: true,
       data: {
@@ -40,6 +42,23 @@ describe('GET /api/health', () => {
         redis: 'up',
       },
       error: null,
+    })
+  })
+
+  it('returns service unavailable when a dependency fails', async () => {
+    queryRawMock.mockRejectedValue(new Error('database down'))
+
+    const response = await GET()
+    const body = await response.json()
+
+    expect(response.status).toBe(503)
+    expect(body).toEqual({
+      success: false,
+      data: null,
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: '依赖服务不可用',
+      },
     })
   })
 })
