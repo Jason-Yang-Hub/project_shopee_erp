@@ -61,4 +61,22 @@ describe('GET /api/health', () => {
       },
     })
   })
+
+  it('returns service unavailable when redis ping fails', async () => {
+    queryRawMock.mockResolvedValue([{ '?column?': 1 }])
+    pingMock.mockRejectedValue(new Error('redis down'))
+
+    const response = await GET()
+    const body = await response.json()
+
+    expect(response.status).toBe(503)
+    expect(body).toEqual({
+      success: false,
+      data: null,
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: '依赖服务不可用',
+      },
+    })
+  })
 })

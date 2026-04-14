@@ -2,6 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { redis } from '@/lib/redis'
 import { errorResponse, successResponse } from '@/lib/api/response'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
     await prisma.$queryRaw`SELECT 1`
