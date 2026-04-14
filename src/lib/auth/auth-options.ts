@@ -4,20 +4,27 @@ import type { JWT } from 'next-auth/jwt'
 
 import { authorizeUser } from '@/lib/auth/authorize-user'
 
-function hasSessionUserFields(
-  token: JWT,
-): token is JWT & {
+function getSessionUserFields(token: JWT): {
   id: string
   role: NonNullable<JWT['role']>
   status: NonNullable<JWT['status']>
   assignedShopIds: string[]
 } {
-  return (
-    typeof token.id === 'string' &&
-    token.role !== undefined &&
-    token.status !== undefined &&
-    Array.isArray(token.assignedShopIds)
-  )
+  if (
+    typeof token.id !== 'string' ||
+    token.role === undefined ||
+    token.status === undefined ||
+    !Array.isArray(token.assignedShopIds)
+  ) {
+    throw new Error('Invalid auth token payload')
+  }
+
+  return {
+    id: token.id,
+    role: token.role,
+    status: token.status,
+    assignedShopIds: token.assignedShopIds,
+  }
 }
 
 export const authOptions: NextAuthOptions = {
@@ -58,11 +65,13 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      if (session.user && hasSessionUserFields(token)) {
-        session.user.id = token.id
-        session.user.role = token.role
-        session.user.status = token.status
-        session.user.assignedShopIds = token.assignedShopIds
+      if (session.user) {
+        const userFields = getSessionUserFields(token)
+
+        session.user.id = userFields.id
+        session.user.role = userFields.role
+        session.user.status = userFields.status
+        session.user.assignedShopIds = userFields.assignedShopIds
       }
 
       return session

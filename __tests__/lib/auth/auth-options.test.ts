@@ -66,4 +66,31 @@ describe('authOptions callbacks', () => {
       assignedShopIds: ['shop-9'],
     })
   })
+
+  it('throws a clear error when the token is missing required custom fields', async () => {
+    const sessionCallback = authOptions.callbacks?.session
+
+    expect(sessionCallback).toBeDefined()
+
+    await expect(
+      sessionCallback!({
+        session: {
+          user: {
+            name: 'Active User',
+            email: 'active@example.com',
+            image: null,
+          },
+          expires: '2099-01-01T00:00:00.000Z',
+        },
+        token: {
+          role: Role.MANAGER,
+          status: UserStatus.ACTIVE,
+          assignedShopIds: ['shop-9'],
+        },
+        user: undefined,
+        newSession: undefined,
+        trigger: 'update',
+      }),
+    ).rejects.toThrow('Invalid auth token payload')
+  })
 })
