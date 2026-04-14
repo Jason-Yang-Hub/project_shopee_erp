@@ -1,7 +1,24 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
+import type { JWT } from 'next-auth/jwt'
 
 import { authorizeUser } from '@/lib/auth/authorize-user'
+
+function hasSessionUserFields(
+  token: JWT,
+): token is JWT & {
+  id: string
+  role: NonNullable<JWT['role']>
+  status: NonNullable<JWT['status']>
+  assignedShopIds: string[]
+} {
+  return (
+    typeof token.id === 'string' &&
+    token.role !== undefined &&
+    token.status !== undefined &&
+    Array.isArray(token.assignedShopIds)
+  )
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -41,11 +58,11 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      if (session.user) {
+      if (session.user && hasSessionUserFields(token)) {
         session.user.id = token.id
         session.user.role = token.role
         session.user.status = token.status
-        session.user.assignedShopIds = token.assignedShopIds ?? []
+        session.user.assignedShopIds = token.assignedShopIds
       }
 
       return session

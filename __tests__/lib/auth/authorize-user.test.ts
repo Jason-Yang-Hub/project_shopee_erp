@@ -52,6 +52,22 @@ describe('authorizeUser', () => {
     expect(verifyPasswordMock).not.toHaveBeenCalled()
   })
 
+  it('returns null when the password is incorrect', async () => {
+    findUniqueMock.mockResolvedValue({
+      id: 'user-1',
+      email: 'active@example.com',
+      password: 'hashed-password',
+      name: 'Active User',
+      role: Role.ADMIN,
+      status: UserStatus.ACTIVE,
+      shopAssignments: [{ shopId: 'shop-1' }],
+    })
+    verifyPasswordMock.mockResolvedValue(false)
+
+    await expect(authorizeUser('active@example.com', 'wrong-password')).resolves.toBeNull()
+    expect(verifyPasswordMock).toHaveBeenCalledWith('wrong-password', 'hashed-password')
+  })
+
   it('returns the session payload for a valid user with the correct password', async () => {
     findUniqueMock.mockResolvedValue({
       id: 'user-1',
