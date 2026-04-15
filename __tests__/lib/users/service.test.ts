@@ -6,17 +6,20 @@ const {
   createMock,
   deleteManyMock,
   createManyMock,
+  transactionMock,
   hashPasswordMock,
 } = vi.hoisted(() => ({
   findManyMock: vi.fn(),
   createMock: vi.fn(),
   deleteManyMock: vi.fn(),
   createManyMock: vi.fn(),
+  transactionMock: vi.fn(),
   hashPasswordMock: vi.fn(),
 }))
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    $transaction: transactionMock,
     user: {
       findMany: findManyMock,
       create: createMock,
@@ -40,10 +43,11 @@ describe('user service', () => {
     createMock.mockReset()
     deleteManyMock.mockReset()
     createManyMock.mockReset()
+    transactionMock.mockReset()
     hashPasswordMock.mockReset()
   })
 
-  it('listUsers returns users ordered by createdAt desc', async () => {
+  it('listUsers returns users ordered by createdAt desc with safe fields only', async () => {
     const users = [
       { id: 'user-2', email: 'b@example.com' },
       { id: 'user-1', email: 'a@example.com' },
@@ -53,10 +57,25 @@ describe('user service', () => {
     await expect(listUsers()).resolves.toEqual(users)
     expect(findManyMock).toHaveBeenCalledWith({
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        status: true,
+        createdAt: true,
         shopAssignments: {
-          include: {
-            shop: true,
+          select: {
+            shopId: true,
+            shop: {
+              select: {
+                id: true,
+                name: true,
+                region: true,
+                currency: true,
+                status: true,
+              },
+            },
           },
         },
       },
@@ -106,12 +125,21 @@ describe('user service', () => {
     })
   })
 
-  it('assignUserShops deletes existing assignments before recreating them', async () => {
+  it('assignUserShops replaces assignments in a transaction', async () => {
     deleteManyMock.mockResolvedValue({ count: 2 })
     createManyMock.mockResolvedValue({ count: 2 })
+    transactionMock.mockImplementation(async (callback) =>
+      callback({
+        userShopAssignment: {
+          deleteMany: deleteManyMock,
+          createMany: createManyMock,
+        },
+      }),
+    )
 
     await assignUserShops('user-1', ['shop-1', 'shop-2'])
 
+    expect(transactionMock).toHaveBeenCalledTimes(1)
     expect(deleteManyMock).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
     })
@@ -121,5 +149,13 @@ describe('user service', () => {
         { userId: 'user-1', shopId: 'shop-2' },
       ],
     })
+  })
+
+  it('assignUserShops rejects duplicate shopIds before hitting the database', async () => {
+    await expect(assignUserShops('user-1', ['shop-1', 'shop-1'])).rejects.toThrow()
+
+    expect(transactionMock).not.toHaveBeenCalled()
+    expect(deleteManyMock).not.toHaveBeenCalled()
+    expect(createManyMock).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client'
+import { Prisma, Role } from '@prisma/client'
 import { getServerSession } from 'next-auth'
 import { z, ZodError } from 'zod'
 
@@ -12,6 +12,14 @@ const allowedRoles = [Role.ADMIN, Role.MANAGER]
 const bodySchema = z.object({
   shopIds: z.array(z.string().trim().min(1)),
 })
+
+function isBadRequestError(error: unknown) {
+  return (
+    error instanceof ZodError ||
+    error instanceof SyntaxError ||
+    error instanceof Prisma.PrismaClientKnownRequestError
+  )
+}
 
 export async function PUT(
   request: Request,
@@ -40,7 +48,7 @@ export async function PUT(
       return errorResponse('FORBIDDEN', '无权限', 403)
     }
 
-    if (error instanceof ZodError) {
+    if (isBadRequestError(error)) {
       return errorResponse('BAD_REQUEST', '请求参数不合法', 400)
     }
 

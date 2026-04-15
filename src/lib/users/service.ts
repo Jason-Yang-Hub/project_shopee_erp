@@ -13,16 +13,35 @@ const createUserSchema = z.object({
 
 const assignUserShopsSchema = z.object({
   userId: z.string().trim().min(1),
-  shopIds: z.array(z.string().trim().min(1)),
+  shopIds: z
+    .array(z.string().trim().min(1))
+    .refine((shopIds) => new Set(shopIds).size === shopIds.length, {
+      message: 'shopIds must be unique',
+    }),
 })
 
 export async function listUsers() {
   return prisma.user.findMany({
     orderBy: { createdAt: 'desc' },
-    include: {
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      createdAt: true,
       shopAssignments: {
-        include: {
-          shop: true,
+        select: {
+          shopId: true,
+          shop: {
+            select: {
+              id: true,
+              name: true,
+              region: true,
+              currency: true,
+              status: true,
+            },
+          },
         },
       },
     },
@@ -53,18 +72,20 @@ export async function createUser(input: z.input<typeof createUserSchema>) {
 export async function assignUserShops(userId: string, shopIds: string[]) {
   const data = assignUserShopsSchema.parse({ userId, shopIds })
 
-  await prisma.userShopAssignment.deleteMany({
-    where: { userId: data.userId },
-  })
+  await prisma.$transaction(async (tx) => {
+    await tx.userShopAssignment.deleteMany({
+      where: { userId: data.userId },
+    })
 
-  if (data.shopIds.length === 0) {
-    return
-  }
+    if (data.shopIds.length === 0) {
+      return
+    }
 
-  await prisma.userShopAssignment.createMany({
-    data: data.shopIds.map((shopId) => ({
-      userId: data.userId,
-      shopId,
-    })),
+    await tx.userShopAssignment.createMany({
+      data: data.shopIds.map((shopId) => ({
+        userId: data.userId,
+        shopId,
+      })),
+    })
   })
 }

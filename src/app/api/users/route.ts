@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client'
+import { Prisma, Role } from '@prisma/client'
 import { getServerSession } from 'next-auth'
 import { ZodError } from 'zod'
 
@@ -9,13 +9,21 @@ import { createUser, listUsers } from '@/lib/users/service'
 
 const allowedRoles = [Role.ADMIN, Role.MANAGER]
 
-function getSessionRole() {
+function getSession() {
   return getServerSession(authOptions)
+}
+
+function isBadRequestError(error: unknown) {
+  return (
+    error instanceof ZodError ||
+    error instanceof SyntaxError ||
+    error instanceof Prisma.PrismaClientKnownRequestError
+  )
 }
 
 export async function GET() {
   try {
-    const session = await getSessionRole()
+    const session = await getSession()
 
     if (!session?.user) {
       return errorResponse('UNAUTHORIZED', '请先登录', 401)
@@ -37,7 +45,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const session = await getSessionRole()
+    const session = await getSession()
 
     if (!session?.user) {
       return errorResponse('UNAUTHORIZED', '请先登录', 401)
@@ -45,8 +53,7 @@ export async function POST(request: Request) {
 
     requireRole(session.user.role, allowedRoles)
 
-    const body = await request.json()
-    const user = await createUser(body)
+    const user = await createUser(await request.json())
 
     return successResponse(user, 201)
   } catch (error) {
@@ -54,7 +61,7 @@ export async function POST(request: Request) {
       return errorResponse('FORBIDDEN', '无权限', 403)
     }
 
-    if (error instanceof ZodError) {
+    if (isBadRequestError(error)) {
       return errorResponse('BAD_REQUEST', '请求参数不合法', 400)
     }
 
