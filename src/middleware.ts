@@ -24,7 +24,7 @@ export async function middleware(request: NextRequest) {
   }
 
   if (pathname.startsWith('/settings/shops') && token.role !== Role.ADMIN) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/', request.url))
   }
 
   if (
@@ -32,7 +32,7 @@ export async function middleware(request: NextRequest) {
     token.role !== Role.ADMIN &&
     token.role !== Role.MANAGER
   ) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/', request.url))
   }
 
   return NextResponse.next()
