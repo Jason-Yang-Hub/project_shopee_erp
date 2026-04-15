@@ -5,6 +5,7 @@ import { ZodError } from 'zod'
 import { errorResponse, successResponse } from '@/lib/api/response'
 import { authOptions } from '@/lib/auth/auth-options'
 import { requireRole } from '@/lib/auth/permissions'
+import { prisma } from '@/lib/prisma'
 import { createShop, listShops } from '@/lib/shops/service'
 
 function isBadRequestError(error: unknown) {
@@ -30,8 +31,25 @@ export async function GET() {
     const shops = await listShops()
 
     if (session.user.role === Role.OPERATOR) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: {
+          shopAssignments: {
+            select: {
+              shopId: true,
+            },
+          },
+        },
+      })
+
+      if (!user) {
+        return successResponse([])
+      }
+
+      const assignedShopIds = user.shopAssignments.map((assignment) => assignment.shopId)
+
       return successResponse(
-        shops.filter((shop) => session.user.assignedShopIds.includes(shop.id)),
+        shops.filter((shop) => assignedShopIds.includes(shop.id)),
       )
     }
 
